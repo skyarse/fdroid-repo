@@ -15,6 +15,8 @@ jobs:
   scan:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    outputs:
+      has-sarif: ${{ steps.sarif.outputs.present }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -63,8 +65,17 @@ jobs:
           bash sign.sh --ephemeral "$ephemeral_cert"
           python3 catalog.py finalize "$ephemeral_cert"
           python3 catalog.py verify "$ephemeral_cert"
+      - name: Check SARIF report
+        id: sarif
+        if: always() && github.event_name != 'pull_request'
+        run: |
+          if [[ -s trivy.sarif ]]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Save review report
-        if: always() && hashFiles('trivy.sarif') != '' && github.event_name != 'pull_request'
+        if: always() && steps.sarif.outputs.present == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: catalog-sarif
@@ -73,7 +84,7 @@ jobs:
 
   upload:
     needs: scan
-    if: always() && github.event_name != 'pull_request' && !cancelled()
+    if: always() && needs.scan.outputs.has-sarif == 'true' && !cancelled()
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
