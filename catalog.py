@@ -1,4 +1,5 @@
 """Resolve public stable Android APK releases, prepare F-Droid metadata, and verify signed indexes."""
+import base64
 import hashlib
 import html
 import json
@@ -9,6 +10,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import tempfile
 import urllib.error
 import urllib.request
 import zipfile
@@ -340,29 +342,91 @@ def finalize(cert_path=CERT_PATH):
     size_check()
 
 
-def verify_jar_signature(jar_path, expected_fpr, min_sdk=23):
-    out = run(
-        "apksigner",
-        "verify",
-        "--min-sdk-version",
-        str(min_sdk),
-        "--print-certs",
-        str(jar_path),
-    ).decode(errors="replace")
-    m = re.search(r"Signer #1 certificate SHA-256 digest:\s*([0-9a-fA-F]{64})", out)
-    require(m is not None, f"Missing signer digest in apksigner output for {jar_path}")
-    require(
-        m.group(1).upper() == expected_fpr,
-        f"apksigner cert mismatch for {jar_path}: {m.group(1).upper()}",
-    )
-    signers = set()
+def _parse_jar_headers(text):
+    headers = {}
+    current = None
+    for raw_line in text.replace("\r\n", "\n").splitlines():
+        if raw_line.startswith(" ") and current is not None:
+            headers[current] += raw_line[1:]
+        elif ":" in raw_line:
+            k, v = raw_line.split(":", 1)
+            current = k.strip()
+            headers[current] = v.strip()
+        else:
+            current = None
+    return headers
+
+
+def _check_digest_headers(headers, suffix, payload_bytes, label):
+    checked = False
+    for algo, fn in (("SHA-256", hashlib.sha256), ("SHA1", hashlib.sha1), ("SHA-1", hashlib.sha1)):
+        key = f"{algo}-Digest{suffix}"
+        if key in headers:
+            expected = base64.b64encode(fn(payload_bytes).digest()).decode("ascii")
+            require(headers[key] == expected, f"{key} mismatch for {label}")
+            checked = True
+    require(checked, f"No recognized digest header (*-Digest{suffix}) for {label}")
+
+
+def verify_jar_signature(jar_path, expected_fpr, payload_name, run_jarsigner=False):
+    if run_jarsigner:
+        out = run("jarsigner", "-verify", "-verbose", str(jar_path)).decode(errors="replace")
+        require("jar verified." in out, f"jarsigner verification failed for {jar_path}")
     with zipfile.ZipFile(jar_path) as zf:
-        for name in zf.namelist():
-            if name.startswith("META-INF/") and name.endswith((".RSA", ".DSA", ".EC")):
-                pem = run("openssl", "pkcs7", "-inform", "DER", "-print_certs", data=zf.read(name))
-                der = run("openssl", "x509", "-outform", "DER", data=pem)
-                signers.add(hashlib.sha256(der).hexdigest().upper())
-    require(signers == {expected_fpr}, f"JAR signer mismatch for {jar_path}: {sorted(signers)}")
+        names = set(zf.namelist())
+        require("META-INF/MANIFEST.MF" in names, f"Missing MANIFEST.MF in {jar_path}")
+        require(payload_name in names, f"Missing {payload_name} in {jar_path}")
+        sig_blocks = [
+            n for n in sorted(names)
+            if n.startswith("META-INF/") and n.endswith((".RSA", ".DSA", ".EC"))
+        ]
+        require(len(sig_blocks) == 1, f"Expected 1 signature block in {jar_path}: {sig_blocks}")
+        sig_block = sig_blocks[0]
+        sf_name = sig_block.rsplit(".", 1)[0] + ".SF"
+        require(sf_name in names, f"Missing {sf_name} in {jar_path}")
+
+        manifest_bytes = zf.read("META-INF/MANIFEST.MF")
+        sf_bytes = zf.read(sf_name)
+        sig_bytes = zf.read(sig_block)
+        payload_bytes = zf.read(payload_name)
+
+    with tempfile.TemporaryDirectory() as tmp:
+        sig_file = Path(tmp) / "sig.der"
+        sf_file = Path(tmp) / "sig.sf"
+        sig_file.write_bytes(sig_bytes)
+        sf_file.write_bytes(sf_bytes)
+        run(
+            "openssl",
+            "cms",
+            "-verify",
+            "-inform",
+            "DER",
+            "-in",
+            str(sig_file),
+            "-content",
+            str(sf_file),
+            "-noverify",
+            "-out",
+            os.devnull,
+        )
+
+    pem = run("openssl", "pkcs7", "-inform", "DER", "-print_certs", data=sig_bytes)
+    der = run("openssl", "x509", "-outform", "DER", data=pem)
+    actual_fpr = hashlib.sha256(der).hexdigest().upper()
+    require(actual_fpr == expected_fpr, f"JAR signer mismatch for {jar_path}: {actual_fpr}")
+
+    sf_main = _parse_jar_headers(re.split(r"\r?\n\r?\n", sf_bytes.decode("utf-8"), maxsplit=1)[0])
+    _check_digest_headers(sf_main, "-Manifest", manifest_bytes, f"{jar_path}:MANIFEST.MF")
+
+    sections = re.split(r"\r?\n\r?\n", manifest_bytes.decode("utf-8"))
+    payload_section = None
+    for sec in sections[1:]:
+        hdrs = _parse_jar_headers(sec)
+        if hdrs.get("Name") == payload_name:
+            payload_section = hdrs
+            break
+    require(payload_section is not None, f"Missing MANIFEST.MF entry for {payload_name} in {jar_path}")
+    _check_digest_headers(payload_section, "", payload_bytes, f"{jar_path}:{payload_name}")
 
 
 def verify(cert_path=CERT_PATH):
@@ -387,8 +451,8 @@ def verify(cert_path=CERT_PATH):
     ):
         require(required.is_file() and required.stat().st_size > 0, f"Missing output file: {required}")
 
-    verify_jar_signature(index_v1_jar, expected_fpr, min_sdk=1)
-    verify_jar_signature(entry_jar, expected_fpr, min_sdk=23)
+    verify_jar_signature(index_v1_jar, expected_fpr, "index-v1.json", run_jarsigner=False)
+    verify_jar_signature(entry_jar, expected_fpr, "entry.json", run_jarsigner=True)
 
     with zipfile.ZipFile(entry_jar) as zf:
         entry = json.loads(zf.read("entry.json"))

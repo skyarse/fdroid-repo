@@ -1,5 +1,7 @@
+import base64
 import hashlib
 import struct
+import subprocess
 import tempfile
 import unittest
 import zipfile
@@ -107,6 +109,59 @@ class CatalogTests(unittest.TestCase):
                 zf.writestr("../escape.txt", b"nope")
             with self.assertRaises(ValueError):
                 catalog.safe_extract_apk(apk, Path(tmp) / "out")
+
+    def test_verify_jar_signature_accepts_valid_and_rejects_tampered(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            key = root / "key.pem"
+            cert = root / "cert.pem"
+            subprocess.check_call(
+                ["openssl", "genrsa", "-out", str(key), "2048"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            subprocess.check_call(
+                ["openssl", "req", "-new", "-x509", "-key", str(key), "-out", str(cert),
+                 "-days", "1", "-sha256", "-subj", "/CN=Test"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            fpr = catalog.cert_fingerprint(cert)
+            payload = b'{"index":{"sha256":"abc"}}'
+            manifest = (
+                "Manifest-Version: 1.0\r\n\r\n"
+                "Name: entry.json\r\n"
+                f"SHA-256-Digest: {base64.b64encode(hashlib.sha256(payload).digest()).decode()}\r\n\r\n"
+            ).encode()
+            sf = (
+                "Signature-Version: 1.0\r\n"
+                f"SHA-256-Digest-Manifest: {base64.b64encode(hashlib.sha256(manifest).digest()).decode()}\r\n\r\n"
+            ).encode()
+            sf_path = root / "CERT.SF"
+            rsa_path = root / "CERT.RSA"
+            sf_path.write_bytes(sf)
+            subprocess.check_call([
+                "openssl", "cms", "-sign", "-binary", "-noattr", "-nosmimecap",
+                "-in", str(sf_path), "-signer", str(cert), "-inkey", str(key),
+                "-outform", "DER", "-out", str(rsa_path),
+            ])
+            jar = root / "entry.jar"
+            with zipfile.ZipFile(jar, "w") as zf:
+                zf.writestr("entry.json", payload)
+                zf.writestr("META-INF/MANIFEST.MF", manifest)
+                zf.writestr("META-INF/CERT.SF", sf)
+                zf.writestr("META-INF/CERT.RSA", rsa_path.read_bytes())
+
+            catalog.verify_jar_signature(jar, fpr, "entry.json", run_jarsigner=False)
+
+            tampered = root / "tampered.jar"
+            with zipfile.ZipFile(tampered, "w") as zf:
+                zf.writestr("entry.json", b'{"tampered":true}')
+                zf.writestr("META-INF/MANIFEST.MF", manifest)
+                zf.writestr("META-INF/CERT.SF", sf)
+                zf.writestr("META-INF/CERT.RSA", rsa_path.read_bytes())
+            with self.assertRaises(ValueError):
+                catalog.verify_jar_signature(tampered, fpr, "entry.json", run_jarsigner=False)
 
 
 if __name__ == "__main__":
