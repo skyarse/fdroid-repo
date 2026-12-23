@@ -340,9 +340,21 @@ def finalize(cert_path=CERT_PATH):
     size_check()
 
 
-def verify_jar_signature(jar_path, expected_fpr):
-    out = run("jarsigner", "-verify", "-verbose", "-certs", str(jar_path)).decode(errors="replace")
-    require("jar verified." in out, f"jarsigner verification failed for {jar_path}")
+def verify_jar_signature(jar_path, expected_fpr, min_sdk=23):
+    out = run(
+        "apksigner",
+        "verify",
+        "--min-sdk-version",
+        str(min_sdk),
+        "--print-certs",
+        str(jar_path),
+    ).decode(errors="replace")
+    m = re.search(r"Signer #1 certificate SHA-256 digest:\s*([0-9a-fA-F]{64})", out)
+    require(m is not None, f"Missing signer digest in apksigner output for {jar_path}")
+    require(
+        m.group(1).upper() == expected_fpr,
+        f"apksigner cert mismatch for {jar_path}: {m.group(1).upper()}",
+    )
     signers = set()
     with zipfile.ZipFile(jar_path) as zf:
         for name in zf.namelist():
@@ -363,20 +375,20 @@ def verify(cert_path=CERT_PATH):
     entry_jar = repo_dir / "entry.jar"
     index_v2 = repo_dir / "index-v2.json"
 
+    require((OUT / ".nojekyll").is_file(), "Missing output file: site/.nojekyll")
     for required in (
         OUT / "index.html",
         OUT / "qr.svg",
         OUT / "icon.svg",
         OUT / "repo-signing-cert.pem",
-        OUT / ".nojekyll",
         index_v1_jar,
         entry_jar,
         index_v2,
     ):
         require(required.is_file() and required.stat().st_size > 0, f"Missing output file: {required}")
 
-    verify_jar_signature(index_v1_jar, expected_fpr)
-    verify_jar_signature(entry_jar, expected_fpr)
+    verify_jar_signature(index_v1_jar, expected_fpr, min_sdk=1)
+    verify_jar_signature(entry_jar, expected_fpr, min_sdk=23)
 
     with zipfile.ZipFile(entry_jar) as zf:
         entry = json.loads(zf.read("entry.json"))
