@@ -6,7 +6,6 @@ sudo apt-get install -y --no-install-recommends \
   default-jdk-headless \
   apksigner \
   aapt \
-  aapt2 \
   librsvg2-bin \
   qrencode \
   openssl \
