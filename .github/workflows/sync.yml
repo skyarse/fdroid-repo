@@ -1,0 +1,14 @@
+name: Sync main to dev
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    uses: skyarse/ci-workflows/.github/workflows/sync-main-to-dev.yml@86c961aa96e76f0436680523042809db98ce19da

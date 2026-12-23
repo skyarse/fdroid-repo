@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bg" x1="16" y1="10" x2="112" y2="118" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="50%" stop-color="#2563eb"/>
+      <stop offset="100%" stop-color="#1e3a8a"/>
+    </linearGradient>
+    <linearGradient id="lip" x1="0" y1="96" x2="0" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1e3a8a"/>
+      <stop offset="100%" stop-color="#172554"/>
+    </linearGradient>
+    <linearGradient id="sheet" x1="30" y1="22" x2="98" y2="102" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#e2e8f0"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="79" y1="22" x2="99" y2="42" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#bae6fd"/>
+      <stop offset="100%" stop-color="#93c5fd"/>
+    </linearGradient>
+    <linearGradient id="checkBadge" x1="39" y1="36" x2="57" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+    <filter id="cardShadow" x="-15%" y="-15%" width="130%" height="135%">
+      <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.28"/>
+    </filter>
+  </defs>
+
+  <!-- Base squircle 3D lip (GNOME HIG style) -->
+  <rect x="12" y="16" width="104" height="102" rx="26" fill="url(#lip)"/>
+
+  <!-- Main squircle body -->
+  <rect x="12" y="10" width="104" height="102" rx="26" fill="url(#bg)"/>
+
+  <!-- Subtle top inner highlight -->
+  <rect x="13" y="11" width="102" height="100" rx="25" fill="none" stroke="#ffffff" stroke-opacity="0.22" stroke-width="2"/>
+
+  <!-- Mini checklist sheet ("Planlet") centered optically with folded corner -->
+  <g filter="url(#cardShadow)">
+    <path d="M39 22 H79 L99 42 V90 C99 95.5 94.5 100 89 100 H39 C33.5 100 29 95.5 29 90 V32 C29 26.5 33.5 22 39 22 Z" fill="url(#sheet)"/>
+    <!-- Folded corner flap -->
+    <path d="M79 22 V36 C79 39.3 81.7 42 85 42 H99 Z" fill="url(#fold)"/>
+  </g>
+
+  <!-- Row 1: Completed task -->
+  <circle cx="46" cy="46" r="8.5" fill="url(#checkBadge)"/>
+  <path d="M41.8 46.2 L44.7 49.1 L50.4 43.2" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="61" y="42.5" width="27" height="7" rx="3.5" fill="#1e40af" fill-opacity="0.86"/>
+
+  <!-- Row 2: Active task -->
+  <circle cx="46" cy="67" r="5.8" fill="none" stroke="#3b82f6" stroke-width="2.5"/>
+  <rect x="61" y="63.5" width="27" height="7" rx="3.5" fill="#64748b" fill-opacity="0.72"/>
+
+  <!-- Row 3: Next task -->
+  <circle cx="46" cy="85" r="5.8" fill="none" stroke="#94a3b8" stroke-width="2.5"/>
+  <rect x="61" y="81.5" width="19" height="7" rx="3.5" fill="#94a3b8" fill-opacity="0.68"/>
+</svg>

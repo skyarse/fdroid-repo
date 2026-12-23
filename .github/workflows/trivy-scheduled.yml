@@ -1,0 +1,16 @@
+name: Weekly catalog audit
+on:
+  schedule:
+    - cron: '0 9 * * 5'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+  issues: write
+
+jobs:
+  audit:
+    uses: ./.github/workflows/trivy.yml
+  repository:
+    uses: skyarse/ci-workflows/.github/workflows/trivy-scheduled.yml@86c961aa96e76f0436680523042809db98ce19da

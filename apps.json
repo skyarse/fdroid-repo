@@ -1,0 +1,17 @@
+{
+  "io.github.skyarse.planlet": {
+    "project": "Planlet",
+    "name": "Planlet",
+    "asset": "Planlet-{version}-android.apk",
+    "signer_sha256": "9414632c166d804a59581b66f659dd6ef255854cf94e111362c316f56c4fc6ef",
+    "license": "GPL-3.0-only",
+    "categories": [
+      "Time",
+      "Office"
+    ],
+    "summary": "Lightweight task manager with CalDAV and Nextcloud sync",
+    "summary_ru": "Лёгкий планировщик задач с синхронизацией CalDAV и Nextcloud",
+    "description": "Manage tasks, projects, subtasks, reminders, recurring schedules, and home-screen widgets with local SQLite storage and CalDAV/Nextcloud sync.",
+    "description_ru": "Управляйте задачами, проектами, подзадачами, напоминаниями, повторениями и виджетами на главном экране с локальным хранением в SQLite и синхронизацией по CalDAV и Nextcloud."
+  }
+}

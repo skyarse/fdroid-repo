@@ -1,0 +1,95 @@
+name: Skyarse Android
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '27 * * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: catalog-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      releases: ${{ steps.resolve.outputs.releases }}
+      changed: ${{ steps.resolve.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest -v
+      - id: resolve
+        run: |
+          python3 catalog.py plan > plan.json
+          echo "releases=$(cat plan.json)" >> "$GITHUB_OUTPUT"
+
+  checks:
+    needs: plan
+    if: github.event_name != 'schedule' || needs.plan.outputs.changed == 'true'
+    uses: ./.github/workflows/trivy.yml
+    permissions:
+      contents: read
+      security-events: write
+    with:
+      releases: ${{ needs.plan.outputs.releases }}
+
+  security:
+    needs: plan
+    if: github.event_name != 'schedule' || needs.plan.outputs.changed == 'true'
+    permissions:
+      contents: read
+      security-events: write
+    uses: skyarse/ci-workflows/.github/workflows/trivy.yml@86c961aa96e76f0436680523042809db98ce19da
+    with:
+      upload-sarif: ${{ github.event_name != 'pull_request' }}
+
+  package:
+    needs: [plan, checks, security]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash .github/install.sh
+      - name: Import and verify release APKs
+        env:
+          RELEASES: ${{ needs.plan.outputs.releases }}
+        run: python3 catalog.py prepare <<< "$RELEASES"
+      - name: Generate and sign F-Droid indexes
+        env:
+          FDROID_KEYSTORE_BASE64: ${{ secrets.FDROID_KEYSTORE_BASE64 }}
+          FDROID_KEYSTORE_PASSWORD: ${{ secrets.FDROID_KEYSTORE_PASSWORD }}
+          FDROID_KEY_ALIAS: ${{ secrets.FDROID_KEY_ALIAS }}
+          FDROID_KEY_PASSWORD: ${{ secrets.FDROID_KEY_PASSWORD }}
+        run: bash sign.sh
+      - name: Render landing page and QR code
+        run: python3 catalog.py finalize
+      - name: Verify signed F-Droid repository
+        run: python3 catalog.py verify
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+
+  deploy:
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
