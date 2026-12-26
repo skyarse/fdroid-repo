@@ -27,6 +27,8 @@ jobs:
           persist-credentials: false
       - run: python3 -m unittest -v
       - id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           python3 catalog.py plan > plan.json
           echo "releases=$(cat plan.json)" >> "$GITHUB_OUTPUT"
