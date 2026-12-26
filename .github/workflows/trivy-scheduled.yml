@@ -13,4 +13,4 @@ jobs:
   audit:
     uses: ./.github/workflows/trivy.yml
   repository:
-    uses: skyarse/ci-workflows/.github/workflows/trivy-scheduled.yml@86c961aa96e76f0436680523042809db98ce19da
+    uses: skyarse/ci-workflows/.github/workflows/trivy-scheduled.yml@86c961aa96e76f0436680523042809db98ce19da # v1.0.1
