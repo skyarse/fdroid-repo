@@ -13,5 +13,19 @@
     "summary_ru": "Лёгкий планировщик задач с синхронизацией CalDAV и Nextcloud",
     "description": "Manage tasks, projects, subtasks, reminders, recurring schedules, and home-screen widgets with local SQLite storage and CalDAV/Nextcloud sync.",
     "description_ru": "Управляйте задачами, проектами, подзадачами, напоминаниями, повторениями и виджетами на главном экране с локальным хранением в SQLite и синхронизацией по CalDAV и Nextcloud."
+  },
+  "io.github.skyarse.wuwamapsync": {
+    "project": "Wuwa-Map-Sync",
+    "name": "WuWa Map Sync",
+    "asset": "WuWa-Map-Sync-{version}-android.apk",
+    "signer_sha256": "67b83a15e228212317291be54c50b3395da6d687764d118ebc5303a1f8436b31",
+    "license": "GPL-3.0-only",
+    "categories": [
+      "Games"
+    ],
+    "summary": "Track WuWa map progress and sync with desktop Firefox",
+    "summary_ru": "Отмечайте точки WuWa и синхронизируйте прогресс с Firefox",
+    "description": "Open the WuWaBuild map on a second screen, track found markers by region, import or export JSON and restore earlier progress. Optional sync uses your own n8n webhook.",
+    "description_ru": "Открывайте карту WuWaBuild на втором экране, следите за отметками по регионам, переносите данные через JSON и возвращайтесь к прошлым копиям. Синхронизация через свой вебхук n8n подключается по желанию."
   }
 }
