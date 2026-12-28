@@ -11,7 +11,7 @@
 - **Адрес репозитория:** `https://skyarse.github.io/fdroid-repo/repo`
 - **Отпечаток SHA-256:** `B610 0560 293D 02D4 9847 FDE4 27AA EDE3 1DFF B8B7 B20E F22A 11C5 F0ED 5A8C 947F`
 
-После подключения репозитория установите нужное приложение (например, [Planlet](https://github.com/skyarse/Planlet)). Новые стабильные версии приходят автоматически через F-Droid / Droid-ify.
+После подключения репозитория установите [Planlet](https://github.com/skyarse/Planlet) или [WuWa Map Sync](https://github.com/skyarse/Wuwa-Map-Sync) (на телефоне — Map Companion). Новые стабильные версии приходят автоматически через F-Droid / Droid-ify.
 
 ## Проверка и публикация
 
