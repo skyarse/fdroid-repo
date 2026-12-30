@@ -24,6 +24,7 @@ jobs:
       - run: bash .github/install.sh
       - name: Check release digests, APK signers, and unpack APKs
         env:
+          GH_TOKEN: ${{ github.token }}
           RELEASES: ${{ inputs.releases }}
         run: |
           if [[ -z "$RELEASES" ]]; then RELEASES=$(python3 catalog.py plan); fi
