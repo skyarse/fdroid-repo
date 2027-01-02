@@ -49,13 +49,13 @@ jobs:
     permissions:
       contents: read
       security-events: write
-    uses: skyarse/ci-workflows/.github/workflows/trivy.yml@174745a0f540424747676ab57584236d6b623a5f # v1.1.0
+    uses: skyarse/ci-workflows/.github/workflows/trivy.yml@d46b91cd7b1bcbd0db7476f2113a5d636cb97352
     with:
       upload-sarif: ${{ github.event_name != 'pull_request' }}
 
   package:
     needs: [plan, checks, security]
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && !contains(github.event.head_commit.message, '[skip release]')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -83,7 +83,7 @@ jobs:
           path: site
 
   deploy:
-    needs: package
+    needs: [package, checks, security]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -93,5 +93,15 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - name: Confirm the repository scan is current
+        uses: skyarse/ci-workflows/.github/actions/trivy@d46b91cd7b1bcbd0db7476f2113a5d636cb97352
+        with:
+          phase: publish
+          valid-until: ${{ needs.security.outputs.valid-until }}
+      - name: Confirm the catalog package scan is current
+        uses: skyarse/ci-workflows/.github/actions/trivy@d46b91cd7b1bcbd0db7476f2113a5d636cb97352
+        with:
+          phase: publish
+          valid-until: ${{ needs.checks.outputs.valid-until }}
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
