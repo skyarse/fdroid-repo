@@ -55,7 +55,7 @@ jobs:
 
   package:
     needs: [plan, checks, security]
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && !contains(github.event.head_commit.message, '[skip release]')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
