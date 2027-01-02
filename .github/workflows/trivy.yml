@@ -2,6 +2,10 @@ name: Verify catalog and scan APKs
 on:
   workflow_dispatch:
   workflow_call:
+    outputs:
+      valid-until:
+        description: Expiry of the databases used on the verified catalog packages
+        value: ${{ jobs.scan.outputs.valid-until }}
     inputs:
       releases:
         type: string
@@ -16,6 +20,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     outputs:
+      valid-until: ${{ steps.freshness.outputs.valid-until }}
       has-sarif: ${{ steps.sarif.outputs.present }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -29,6 +34,11 @@ jobs:
         run: |
           if [[ -z "$RELEASES" ]]; then RELEASES=$(python3 catalog.py plan); fi
           python3 catalog.py prepare <<< "$RELEASES"
+      - id: databases
+        uses: skyarse/ci-workflows/.github/actions/trivy@7cc365c77dd654e740cdff53b854055780722b17
+        with:
+          phase: prepare
+          java-db: 'true'
       - name: Scan publisher and unpacked APKs
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -39,6 +49,8 @@ jobs:
           output: trivy.sarif
           exit-code: '0'
           cache: 'false'
+          skip-setup-trivy: true
+          cache-dir: ${{ runner.temp }}/trivy-cache
       - name: Block fixable high and critical vulnerabilities
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -49,8 +61,8 @@ jobs:
           ignore-unfixed: true
           exit-code: '1'
           cache: 'false'
-        env:
-          TRIVY_SKIP_DB_UPDATE: 'true'
+          skip-setup-trivy: true
+          cache-dir: ${{ runner.temp }}/trivy-cache
       - name: Block exposed credentials
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -59,6 +71,8 @@ jobs:
           scanners: secret
           exit-code: '1'
           cache: 'false'
+          skip-setup-trivy: true
+          cache-dir: ${{ runner.temp }}/trivy-cache
       - name: Smoke-test F-Droid indexing and verification with ephemeral key
         run: |
           ephemeral_cert=$(mktemp --suffix=.pem)
@@ -66,6 +80,12 @@ jobs:
           bash sign.sh --ephemeral "$ephemeral_cert"
           python3 catalog.py finalize "$ephemeral_cert"
           python3 catalog.py verify "$ephemeral_cert"
+      - id: freshness
+        if: always() && steps.databases.outcome == 'success'
+        uses: skyarse/ci-workflows/.github/actions/trivy@7cc365c77dd654e740cdff53b854055780722b17
+        with:
+          phase: verify
+          java-db: 'true'
       - name: Check SARIF report
         id: sarif
         if: always() && github.event_name != 'pull_request'

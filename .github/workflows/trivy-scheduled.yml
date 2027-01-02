@@ -4,13 +4,17 @@ on:
     - cron: '0 9 * * 5'
   workflow_dispatch:
 
-permissions:
-  contents: read
-  security-events: write
-  issues: write
+permissions: {}
 
 jobs:
   audit:
+    permissions:
+      contents: read
+      security-events: write # Upload catalog SARIF.
     uses: ./.github/workflows/trivy.yml
   repository:
-    uses: skyarse/ci-workflows/.github/workflows/trivy-scheduled.yml@174745a0f540424747676ab57584236d6b623a5f # v1.1.0
+    permissions:
+      contents: read
+      security-events: write # Upload repository SARIF.
+      issues: write # Report findings from the repository audit.
+    uses: skyarse/ci-workflows/.github/workflows/trivy-scheduled.yml@7cc365c77dd654e740cdff53b854055780722b17
