@@ -35,7 +35,7 @@ jobs:
           if [[ -z "$RELEASES" ]]; then RELEASES=$(python3 catalog.py plan); fi
           python3 catalog.py prepare <<< "$RELEASES"
       - id: databases
-        uses: skyarse/ci-workflows/.github/actions/trivy@7cc365c77dd654e740cdff53b854055780722b17
+        uses: skyarse/ci-workflows/.github/actions/trivy@d46b91cd7b1bcbd0db7476f2113a5d636cb97352
         with:
           phase: prepare
           java-db: 'true'
@@ -82,7 +82,7 @@ jobs:
           python3 catalog.py verify "$ephemeral_cert"
       - id: freshness
         if: always() && steps.databases.outcome == 'success'
-        uses: skyarse/ci-workflows/.github/actions/trivy@7cc365c77dd654e740cdff53b854055780722b17
+        uses: skyarse/ci-workflows/.github/actions/trivy@d46b91cd7b1bcbd0db7476f2113a5d636cb97352
         with:
           phase: verify
           java-db: 'true'
